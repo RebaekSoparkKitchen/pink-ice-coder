@@ -6,6 +6,8 @@ const baseUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1";
 const model = "qwen-plus";
 
 async function chat(userMessage: string): Promise<string> {
+  // model: 可以选模型
+  // content: 传入要说的话
   const response = await axios.post(
     `${baseUrl}/chat/completions`,
     { model, messages: [{ role: "user", content: userMessage }] },
@@ -19,13 +21,19 @@ async function chat(userMessage: string): Promise<string> {
   return response.data.choices[0].message.content as string;
 }
 
+// 一个监听设备，一边接键盘，一边接屏幕
 const rl = readline.createInterface({
   input: process.stdin,
   output: process.stdout,
 });
+// 可以理解为 rl 是一个 { _prompt: "" } 这样的 object
+// setPrompt(str) 就是 this._prompt = str
+// rl.prompt() 理解为 console.log(this._prompt)
 rl.setPrompt("用户 › ");
 rl.prompt();
 
+// 可以把 rl 想象成一条传送带，用户每按一次 Enter 就往传送带上放一个包裹，
+// for await 就是在传送带末端守着，包裹来一个处理一个。
 for await (const line of rl) {
   try {
     const reply = await chat(line);
@@ -36,5 +44,3 @@ for await (const line of rl) {
 
   rl.prompt();
 }
-
-rl.close();
