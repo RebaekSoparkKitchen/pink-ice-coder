@@ -4,6 +4,7 @@ import axios from "axios";
 const apiKey = process.env.LLM_API_KEY;
 const baseUrl = process.env.LLM_BASE_URL;
 const model = process.env.LLM_MODEL;
+const history = [];
 
 // 在 llm api 中传入历史的方式：
 // {
@@ -15,12 +16,12 @@ const model = process.env.LLM_MODEL;
 //   ]
 // }
 // openai 格式的 api
-async function chat(userMessage: string): Promise<string> {
+async function chat(messages: any[]): Promise<string> {
   // model: 可以选模型
   // content: 传入要说的话
   const response = await axios.post(
     `${baseUrl}/chat/completions`,
-    { model, messages: [{ role: "user", content: userMessage }] },
+    { model: model, messages: messages },
     {
       headers: {
         Authorization: `Bearer ${apiKey}`,
@@ -45,8 +46,10 @@ rl.prompt();
 // 可以把 rl 想象成一条传送带，用户每按一次 Enter 就往传送带上放一个包裹，
 // for await 就是在传送带末端守着，包裹来一个处理一个。
 for await (const line of rl) {
+  history.push({ role: "user", content: line });
   try {
-    const reply = await chat(line);
+    const reply = await chat(history);
+    history.push({ role: "assistant", content: reply });
     console.log("AI › " + reply + "\n");
   } catch (err) {
     console.log("错误：" + (err as Error).message + "\n");
