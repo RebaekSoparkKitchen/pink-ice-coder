@@ -2,9 +2,19 @@ import readline from "readline";
 import axios from "axios";
 
 const apiKey = process.env.LLM_API_KEY;
-const baseUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1";
-const model = "qwen-plus";
+const baseUrl = process.env.LLM_BASE_URL;
+const model = process.env.LLM_MODEL;
 
+// 在 llm api 中传入历史的方式：
+// {
+//   "model": "qwen-plus",
+//   "messages": [
+//     { "role": "user",      "content": "你好" },
+//     { "role": "assistant", "content": "你好！有什么可以帮你？" },
+//     { "role": "user",      "content": "今天天气怎么样" }
+//   ]
+// }
+// openai 格式的 api
 async function chat(userMessage: string): Promise<string> {
   // model: 可以选模型
   // content: 传入要说的话
