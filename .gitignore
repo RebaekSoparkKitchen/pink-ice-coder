@@ -36,3 +36,6 @@ tsconfig.tsbuildinfo
 # 系统
 .DS_Store
 Thumbs.db
+
+# 演示文件
+demo/
