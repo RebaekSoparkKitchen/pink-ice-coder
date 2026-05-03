@@ -1,6 +1,7 @@
 import readline from "readline";
 import axios from "axios";
 import fs from "fs";
+import { execSync } from "child_process";
 
 const apiKey = process.env.LLM_API_KEY;
 const baseUrl = process.env.LLM_BASE_URL;
@@ -24,16 +25,37 @@ const write_file_tool = {
   },
 };
 
+const run_command_tool = {
+  type: "function",
+  function: {
+    name: "run_command_tool",
+    description: "运行程序",
+    parameters: {
+      type: "object",
+      properties: {
+        command: { type: "string", description: "命令的内容" },
+      },
+    },
+  },
+};
+
 // 写一下工具是怎么执行的
-function executeToolCall(name: string, args: any): any {
+function executeToolCall(name: string, args: any): string {
   if (name === "write_file") {
     fs.writeFileSync(args.path, args.content);
     return "文件写入成功";
   }
+
+  if (name === "run_command_tool") {
+    const output = execSync(args.command, { encoding: "utf-8" });
+    return output;
+  }
+
+  return "";
 }
 
 // 把工具放进工具箱
-tools.push(write_file_tool);
+tools.push(write_file_tool, run_command_tool);
 
 // 在 llm api 中传入历史的方式：
 // {
@@ -77,37 +99,41 @@ rl.prompt();
 for await (const line of rl) {
   history.push({ role: "user", content: line });
   try {
-    const message = await chat(history, tools);
+    let aiReply = await chat(history, tools);
     // AI 还挺多样性，第一次接触到了有第二种类型的 message
     // AI 提出要调用工具，此时不需要人工回答，而是需要 agent 程序的自动化回答
     // 所有表面上是 AI 和 human 的对话，实际上是 AI - Agent program - human 三方的对话
     // 其实到这里，关于 AI Agent 的基本 elements 就快学完了
-    if (message.tool_calls) {
-      const toolName = message.tool_calls[0].function.name;
-      const args = JSON.parse(message.tool_calls[0].function.arguments);
 
-      // 在中间，不想被用户完全了解的魔术
-      console.log(`[中间过程] AI 不想直接回答，但想要用工具：${toolName}`);
-      history.push(message);
+    // 之前的假设：一轮就解决问题，如果需要tool_call, 也是只调用一次
+    // 现在的情况：一轮对话可以持续调用 tool, 构成了 agent loop
+    while (true) {
+      if (!aiReply.tool_calls) {
+        break;
+      } else {
+        const toolName = aiReply.tool_calls[0].function.name;
+        const args = JSON.parse(aiReply.tool_calls[0].function.arguments);
 
-      const result = executeToolCall(toolName, args);
+        // 在中间，不想被用户完全了解的魔术
+        console.log(`[中间过程] AI 不想直接回答，但想要用工具：${toolName}`);
+        history.push(aiReply);
 
-      console.log(`[中间过程] Agent 的程序帮助 AI 调用了工具，结果：${result}`);
-      history.push({
-        role: "tool",
-        // 这里为了简单，实际上是可以运行多个tool_call的
-        tool_call_id: message.tool_calls[0].id,
-        content: result,
-      });
+        const result = executeToolCall(toolName, args);
 
-      const finalMessage = await chat(history, tools);
-      history.push(finalMessage);
-      // 对于用户，最终只看到了这个
-      console.log("AI › " + finalMessage.content + "\n");
-    } else {
-      history.push(message);
-      console.log("AI › " + message.content + "\n");
+        console.log(
+          `[中间过程] Agent 的程序帮助 AI 调用了工具，结果：${result}`,
+        );
+        history.push({
+          role: "tool",
+          // 这里为了简单，实际上是可以运行多个tool_call的
+          tool_call_id: aiReply.tool_calls[0].id,
+          content: result,
+        });
+        aiReply = await chat(history, tools);
+      }
     }
+    history.push(aiReply);
+    console.log("AI › " + aiReply.content + "\n");
   } catch (err) {
     console.log("错误：" + (err as Error).message + "\n");
   }
