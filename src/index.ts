@@ -111,24 +111,25 @@ for await (const line of rl) {
       if (!aiReply.tool_calls) {
         break;
       } else {
-        const toolName = aiReply.tool_calls[0].function.name;
-        const args = JSON.parse(aiReply.tool_calls[0].function.arguments);
-
+        // 只是以防 ai reply 里面想调用好几个工具，那我们就依次调用就好了
         // 在中间，不想被用户完全了解的魔术
-        console.log(`[中间过程] AI 不想直接回答，但想要用工具：${toolName}`);
         history.push(aiReply);
+        for (let i = 0; i < aiReply.tool_calls.length; i++) {
+          const toolName = aiReply.tool_calls[i].function.name;
+          const args = JSON.parse(aiReply.tool_calls[i].function.arguments);
 
-        const result = executeToolCall(toolName, args);
+          console.log(`[中间过程] AI 不想直接回答，但想要用工具：${toolName}`);
+          const result = executeToolCall(toolName, args);
 
-        console.log(
-          `[中间过程] Agent 的程序帮助 AI 调用了工具，结果：${result}`,
-        );
-        history.push({
-          role: "tool",
-          // 这里为了简单，实际上是可以运行多个tool_call的
-          tool_call_id: aiReply.tool_calls[0].id,
-          content: result,
-        });
+          console.log(
+            `[中间过程] Agent 的程序帮助 AI 调用了工具，结果：${result}`,
+          );
+          history.push({
+            role: "tool",
+            tool_call_id: aiReply.tool_calls[i].id,
+            content: result,
+          });
+        }
         aiReply = await chat(history, tools);
       }
     }
