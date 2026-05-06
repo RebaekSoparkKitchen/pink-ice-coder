@@ -6,7 +6,13 @@ import { execSync } from "child_process";
 const apiKey = process.env.LLM_API_KEY;
 const baseUrl = process.env.LLM_BASE_URL;
 const model = process.env.LLM_MODEL;
+const memory = readMemory();
+console.log("memory :>> ", memory);
 const history = [];
+history.push({
+  role: "system",
+  content: `以下是这个项目的长期记忆，请你在之后的对话中遵守：\n\n${memory}`,
+});
 const tools = [];
 
 // 描述一下你的工具
@@ -56,6 +62,11 @@ function executeToolCall(name: string, args: any): string {
 
 // 把工具放进工具箱
 tools.push(write_file_tool, run_command_tool);
+
+function readMemory() {
+  const memory = fs.readFileSync("./demo/memory.md").toString();
+  return memory;
+}
 
 // 在 llm api 中传入历史的方式：
 // {
